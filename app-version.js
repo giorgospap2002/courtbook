@@ -1,1 +1,1 @@
-window.CB_APP_VERSION='48428f5060';
+window.CB_APP_VERSION='b7c96a093c';

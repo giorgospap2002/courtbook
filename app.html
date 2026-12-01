@@ -8058,7 +8058,7 @@ function renderCoaches(){
     if(!coachesOn || !isOwner) return;
     const el=document.getElementById('coachesList');
     el.innerHTML = coaches.length ? coaches.map(c=>{
-        const n=groups.filter(g=>g.coach_id===c.id).length;
+        const n=groups.filter(g=>g.coach_id===c.id || g.coach2_id===c.id).length;
         return `<div class="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border rounded-xl">
             <div class="min-w-0">
                 <p class="text-sm font-semibold truncate">${cbEsc(c.name)}</p>
@@ -8091,7 +8091,7 @@ async function delCoach(id){
 
 /* ── Το εβδομαδιαίο πρόγραμμα του προπονητή ── */
 function myCoachGroups(){
-    return myCoach ? groups.filter(g=>g.coach_id===myCoach.id) : [];
+    return myCoach ? groups.filter(g=>g.coach_id===myCoach.id || g.coach2_id===myCoach.id) : [];
 }
 
 function renderMySchedule(){
@@ -8705,8 +8705,19 @@ async function setCoach(gid){
     const g=groups.find(x=>x.id===gid);
     const picked=pickCoach(g?.coach||'');
     if(picked===null) return;
+    const upd={ coach_id:picked.coach_id, coach:picked.coach };
+    // Pilot clubs: προαιρετικός δεύτερος προπονητής στο ίδιο τμήμα (βλέπει & περνά παρουσίες)
+    if(pilotOn() && coachesOn && coaches.length && picked.coach_id){
+        const rest=coaches.filter(c=>c.id!==picked.coach_id);
+        const ans=prompt('Δεύτερος προπονητής στο ίδιο τμήμα;\n\n'+rest.map((c,i)=>`${i+1}. ${c.name}`).join('\n')+'\n0. Κανένας', '0');
+        if(ans===null) return;
+        const n=parseInt(ans);
+        if(isNaN(n) || n<0 || n>rest.length){ cbToast('Άκυρη επιλογή','err'); return; }
+        upd.coach2_id = n===0 ? null : rest[n-1].id;
+        if(n>0) upd.coach = picked.coach+' & '+rest[n-1].name;
+    }
     const { error }=await sb.from('training_groups')
-        .update({ coach_id:picked.coach_id, coach:picked.coach }).eq('id',gid);
+        .update(upd).eq('id',gid);
     if(error) return cbToast(error.message||'Σφάλμα','err');
     cbToast('Αποθηκεύτηκε'); await loadGroups(); renderGroups(); renderCoaches();
 }
