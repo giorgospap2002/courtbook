@@ -537,8 +537,8 @@
             <div id="pendingList" class="space-y-2"></div>
         </div>
 
-        <!-- Παίκτες -->
-        <div class="bg-white rounded-2xl p-5 shadow-sm anim-up">
+        <!-- Παίκτες (έχει δικό του Άνοιγμα/Κλείσιμο → χωρίς βελάκι) -->
+        <div data-nofold class="bg-white rounded-2xl p-5 shadow-sm anim-up">
             <div class="flex items-center justify-between mb-1">
                 <p class="font-bold">Πελάτες / Μέλη <span id="playersCount" class="text-slate-400 font-normal text-sm"></span></p>
                 <div class="flex items-center gap-3">
@@ -1823,6 +1823,7 @@ async function delDayRule(id){
 const FOLD_TABS=['tab-training','tab-roster','tab-athletes','tab-attendance'];
 function foldKey(t){ return 'cbfold:'+(club?club.slug:'')+':'+t; }
 function foldCard(card, first){
+    if(card.hasAttribute('data-nofold')) return;
     const title=[...card.querySelectorAll('p.font-bold')][0]; if(!title) return;
     const head = title.parentElement===card ? title : title.parentElement;
     if(head.parentElement!==card) return;
