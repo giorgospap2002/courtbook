@@ -641,6 +641,10 @@
             <div class="grid grid-cols-12 gap-2 mb-3">
                 <select id="tsGroup" class="col-span-6 px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white"></select>
                 <select id="tsCourt" class="col-span-6 px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white"></select>
+                <div id="tsCourts" class="col-span-6 relative hidden">
+                    <button type="button" id="tsCourtsBtn" onclick="document.getElementById('tsCourtsPanel').classList.toggle('hidden')" class="w-full text-left px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white flex justify-between items-center gap-1"><span id="tsCourtsLbl" class="truncate">Γήπεδα…</span><span class="text-slate-400 text-[10px]">▼</span></button>
+                    <div id="tsCourtsPanel" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg p-1.5 max-h-64 overflow-auto"></div>
+                </div>
                 <select id="tsDay" class="col-span-4 px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white"></select>
                 <select id="tsTime" class="col-span-4 px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white"></select>
                 <select id="tsDur" class="col-span-4 px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white"></select>
@@ -3068,17 +3072,19 @@ async function loadMyPayments(){
 /* Ακυρωμένες προπονήσεις του αθλητή: πότε χάθηκε, και πότε
    αναπληρώνεται — ή ότι εκκρεμεί ακόμα. */
 // Οι επόμενες 14 μέρες του αθλητή: εβδομαδιαίες, έκτακτες, αναπληρώσεις — και όσες ακυρώθηκαν
-function myUpcomingHtml(myGroups, visits=[]){
+function myUpcomingHtml(myGroups, visits=[], myDays={}){
     if(!myGroups.length && !visits.length) return '';
     const gids=myGroups.map(g=>g.id), G=id=>myGroups.find(g=>g.id===id)||{};
+    const dayOk=(gid,dow)=>!myDays[gid] || myDays[gid].includes(dow);
+    const extraOk=o=>{ if(!o.makeup_for || !myDays[o.group_id]) return true; const c=trainingOverrides.find(x=>x.id===o.makeup_for); return !c || dayOk(o.group_id,new Date(c.the_date+'T12:00:00').getDay()); };
     const items=[], today=cbToday();
     for(let i=0;i<14;i++){
         const d=new Date(today+'T12:00:00'); d.setDate(d.getDate()+i); const ds=cbDateStr(d);
         const cancelled=new Set(trainingOverrides.filter(o=>o.kind==='cancel' && o.the_date===ds).map(o=>o.schedule_id));
-        trainingSchedule.filter(t=>t.active!==false && gids.includes(t.group_id) && t.weekday===d.getDay()).forEach(t=>items.push({
+        trainingSchedule.filter(t=>t.active!==false && gids.includes(t.group_id) && t.weekday===d.getDay() && dayOk(t.group_id,t.weekday)).forEach(t=>items.push({
             ds, t:t.start_time, dur:t.duration_min, court:schedCourt(t,ds), name:G(t.group_id).name||'Προπόνηση',
             coach:coachSubFor(t.id,ds)?.coach || t.coach||G(t.group_id).coach||'', tag:cancelled.has(t.id)?'cancel':(coachSubFor(t.id,ds)?'sub':'') }));
-        trainingOverrides.filter(o=>o.kind==='extra' && o.the_date===ds && gids.includes(o.group_id)).forEach(o=>items.push({
+        trainingOverrides.filter(o=>o.kind==='extra' && o.the_date===ds && gids.includes(o.group_id) && extraOk(o)).forEach(o=>items.push({
             ds, t:o.start_time, dur:o.duration_min, court:o.court_id, name:G(o.group_id).name||'Προπόνηση',
             coach:o.coach||G(o.group_id).coach||'', tag:o.makeup_for?'makeup':'extra' }));
     }
@@ -3137,6 +3143,7 @@ async function renderMyTrainings(){
         sb.rpc(fam?'my_makeups_p':'my_makeups',arg),
         sb.rpc(fam?'my_groups_p':'my_groups',arg)
     ]);
+    const myDays={}; if(pilotOn()){ const { data:dd }=await sb.rpc('my_group_days', fam?{ p_club_id:club.id, p_player:_famSel }:{ p_club_id:club.id }); (dd||[]).forEach(r=>{ if(r.days&&r.days.length) myDays[r.group_id]=r.days; }); }
     if(fam){
         const f=_family.find(x=>x.id===_famSel);
         mySubFee=f?f.sub_fee:null;
@@ -3146,7 +3153,7 @@ async function renderMyTrainings(){
     const famBar=fam ? `<div class="mb-4"><p class="text-[11px] text-slate-500 mb-1.5">Λογαριασμός οικογένειας: διάλεξε ποιον βλέπεις</p>
         <div class="flex gap-1.5 flex-wrap">${_family.map(f=>`<button onclick="pickFamily('${f.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold ${f.id===_famSel?'bg-brand text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${cbEsc(f.name)}</button>`).join('')}</div></div>` : '';
     const visits=pilotOn() ? ((await sb.rpc(fam?'my_makeup_visits_p':'my_makeup_visits',arg)).data||[]) : [];
-    const upcoming=myUpcomingHtml((mg&&!mg.error&&mg.data)||[], visits);
+    const upcoming=myUpcomingHtml((mg&&!mg.error&&mg.data)||[], visits, myDays);
     const rows=(res&&!res.error&&res.data)||[];
     const makeups=(mk&&!mk.error&&mk.data)||[];
     const present=rows.filter(r=>r.present).length;
@@ -4991,6 +4998,11 @@ function renderTschedule(){
           dSel=document.getElementById('tsDay'), durSel=document.getElementById('tsDur');
     gSel.innerHTML=groups.length?groups.map(g=>`<option value="${g.id}">${g.name}</option>`).join(''):`<option value="">— φτιάξε γκρουπ πρώτα —</option>`;
     cSel.innerHTML=courts.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+    // Pilot clubs: πολλά γήπεδα μαζί (λίστα με τικ)
+    const multi=pilotOn(); cSel.classList.toggle('hidden',multi); document.getElementById('tsCourts').classList.toggle('hidden',!multi);
+    if(multi){ _tsCourtsSel=new Set([..._tsCourtsSel].filter(id=>courts.some(c=>c.id===id)));
+        document.getElementById('tsCourtsPanel').innerHTML=courts.map(c=>`<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-50 text-sm cursor-pointer"><input type="checkbox" ${_tsCourtsSel.has(c.id)?'checked':''} onchange="tsCourtPick('${c.id}',this.checked)">${cbEsc(c.name)}</label>`).join('');
+        tsCourtsLabel(); }
     dSel.innerHTML=[1,2,3,4,5,6,0].map(wd=>`<option value="${wd}">${_GRDAYS[wd]}</option>`).join('');
     // Χωρίς τιμοκατάλογο δεν υπάρχουν «διάρκειες» στη βάση, οπότε ο
     // σύλλογος προπονήσεων παίρνει τις συνηθισμένες διάρκειες προπόνησης.
@@ -5126,13 +5138,13 @@ const awayOn = (gid, date) => { const g=groups.find(x=>x.id===gid)||{};
     return new Set(_mgAway.filter(x=>x.group_id===gid && x.missed_date===date && (g.memberIds||[]).includes(x.player_id)).map(x=>x.player_id)).size; };
 function groupFree(gid, date){
     const g=groups.find(x=>x.id===gid); if(!g || !g.max_athletes) return null;
-    return g.max_athletes - (g.memberIds||[]).length - _mgGuests.filter(x=>x.group_id===gid && x.the_date===date).length + awayOn(gid, date);
+    return g.max_athletes - rosterOn(g,date).length - _mgGuests.filter(x=>x.group_id===gid && x.the_date===date).length + awayOn(gid, date);
 }
 // ο αθλητής: οι επόμενες προπονήσεις των γκρουπ του (για «θα λείψει»)
 function mgAwayOpts(pid){
     const gids=(isOwner?groups:myCoachGroups()).filter(g=>(g.memberIds||[]).includes(pid)).map(g=>g.id);
     const taken=new Set(_mgAway.filter(x=>x.player_id===pid).map(x=>x.group_id+'|'+x.missed_date));
-    const s=upcomingSessions(gids, 28).filter(x=>!taken.has(x.gid+'|'+x.date));
+    const s=upcomingSessions(gids, 28).filter(x=>!taken.has(x.gid+'|'+x.date) && memOn(groups.find(g=>g.id===x.gid),pid,x.date));
     return s.length ? s.map(x=>`<option value="${x.gid}|${x.date}">${cbFmtDate(x.date)} ${x.time} · ${cbEsc(x.gname)}</option>`).join('')
                     : '<option value="">Καμία προπόνηση τις επόμενες 4 εβδομάδες</option>';
 }
@@ -5680,15 +5692,23 @@ async function futureBookingClashes(spec, weekday, start_time, duration_min, wee
     }).sort((x,y)=>x.booking_date.localeCompare(y.booking_date));
 }
 
+let _tsCourtsSel=new Set();
+function tsCourtPick(id,on){ on?_tsCourtsSel.add(id):_tsCourtsSel.delete(id); tsCourtsLabel(); }
+function tsCourtsLabel(){ const n=courts.filter(c=>_tsCourtsSel.has(c.id)).map(c=>c.name);
+    document.getElementById('tsCourtsLbl').textContent=n.length?n.join(', '):'Διάλεξε γήπεδα…'; }
+document.addEventListener('click',e=>{ const w=document.getElementById('tsCourts'); if(w && !w.contains(e.target)) document.getElementById('tsCourtsPanel')?.classList.add('hidden'); });
 async function addTsched(){
     const group_id=document.getElementById('tsGroup').value;
-    const court_id=document.getElementById('tsCourt').value;
+    const multi=pilotOn();
+    const courtIds=multi ? courts.filter(c=>_tsCourtsSel.has(c.id)).map(c=>c.id) : [document.getElementById('tsCourt').value].filter(Boolean);
     const weekday=parseInt(document.getElementById('tsDay').value);
     const start_time=document.getElementById('tsTime').value;
     const duration_min=parseInt(document.getElementById('tsDur').value);
     const coach=document.getElementById('tsCoach').value.trim();
     if(!group_id) return cbToast('Φτιάξε πρώτα γκρουπ','err');
-    if(!court_id||!start_time||isNaN(weekday)||!duration_min) return cbToast('Συμπλήρωσε όλα τα πεδία','err');
+    if(!courtIds.length) return cbToast(multi?'Διάλεξε γήπεδο':'Συμπλήρωσε όλα τα πεδία','err');
+    if(!start_time||isNaN(weekday)||!duration_min) return cbToast('Συμπλήρωσε όλα τα πεδία','err');
+    for(const court_id of courtIds){
     const clash=tschedConflict(court_id, weekday, start_time, duration_min);
     if(clash){
         const cName=(courts.find(c=>c.id===court_id)||{}).name||'το γήπεδο';
@@ -5699,10 +5719,11 @@ async function addTsched(){
     if(fb.length && !confirm(`Υπάρχουν ήδη ${fb.length} κρατήσεις πελατών εκείνη την ώρα τις επόμενες εβδομάδες:\n`
         + fb.slice(0,5).map(b=>`• ${cbFmtDate(b.booking_date)} ${b.start_time}`).join('\n') + (fb.length>5?'\n…':'')
         + `\n\nΗ προπόνηση θα μπει από πάνω τους. Να συνεχίσω;`)) return;
-    const { error }=await sb.from('training_schedule').insert({ club_id:club.id, group_id, court_id, weekday, start_time, duration_min, coach:coach||null });
+    }
+    const { error }=await sb.from('training_schedule').insert(courtIds.map(court_id=>({ club_id:club.id, group_id, court_id, weekday, start_time, duration_min, coach:coach||null })));
     if(error) return cbToast('Σφάλμα','err');
     document.getElementById('tsTime').value=''; document.getElementById('tsCoach').value='';
-    cbToast('Προστέθηκε στο πρόγραμμα');
+    cbToast(courtIds.length>1?`Προστέθηκε στο πρόγραμμα · ${courtIds.length} γήπεδα`:'Προστέθηκε στο πρόγραμμα');
     await loadTrainingSchedule(); renderTschedule();
     if(activeTab==='booking') loadDay(true);
 }
@@ -5814,10 +5835,24 @@ async function delTabEntry(pid,id){
 
 async function loadGroups(){
     const { data:gs }=await sb.from('training_groups').select('*').eq('club_id',club.id).order('sort_order');
-    const { data:gm }=await cbAll(()=>sb.from('group_members').select('group_id,player_id').order('group_id').order('player_id'));
+    const { data:gm }=await cbAll(()=>sb.from('group_members').select('group_id,player_id,days').order('group_id').order('player_id'));
     const members=gm||[];
-    groups=(gs||[]).map(g=>({ ...g, memberIds: members.filter(m=>m.group_id===g.id).map(m=>m.player_id) }));
+    groups=(gs||[]).map(g=>{ const ms=members.filter(m=>m.group_id===g.id), md={};
+        ms.forEach(m=>{ if(m.days&&m.days.length) md[m.player_id]=m.days; });
+        return { ...g, memberIds: ms.map(m=>m.player_id), memberDays: md }; });
 }
+/* Μέρες ανά μέλος τμήματος (null = όλες). Π.χ. παιδί που έρχεται Κυριακή σε ένα τμήμα και Πέμπτη σε άλλο.
+   Σε αναπλήρωση μετράει η μέρα που ακυρώθηκε· σε έκτακτη προπόνηση άλλης μέρας → όλα τα μέλη. */
+const DAYAB=['Κυ','Δε','Τρ','Τε','Πε','Πα','Σα'];
+function gDays(g,pid){ return (g&&g.memberDays&&g.memberDays[pid])||null; }
+function rosterDow(gid,date){
+    const mk=trainingOverrides.find(o=>o.kind==='extra' && o.group_id===gid && o.the_date===date && o.makeup_for);
+    if(mk){ const c=trainingOverrides.find(o=>o.id===mk.makeup_for); if(c) return new Date(c.the_date+'T12:00:00').getDay(); }
+    const dw=new Date(date+'T12:00:00').getDay();
+    return trainingSchedule.some(t=>t.group_id===gid && t.weekday===dw) ? dw : null;
+}
+function memOn(g,pid,date){ const d=gDays(g,pid); if(!d) return true; const w=rosterDow(g.id,date); return w==null || d.includes(w); }
+function rosterOn(g,date){ return (g.memberIds||[]).filter(pid=>memOn(g,pid,date)); }
 
 /* ── Παίκτες ── */
 async function addPlayer(){
@@ -8827,7 +8862,7 @@ function renderGroups(){
             const p=playersFull.find(x=>x.id===pid); if(!p) return '';
             const fa=subAmtOn()?subAmt(p):null;
             const pd=payM ? payments.has(pid+'|'+payM) : null;
-            return `<span class="inline-flex items-center gap-1 bg-white border ${pd===true?'border-green-300':''} rounded-full px-2 py-0.5 text-xs">${pd===true?'<span class="text-green-600 font-bold" title="Πλήρωσε τον μήνα">✓</span>':pd===false?'<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" title="Δεν έχει πληρώσει τον μήνα"></span>':''}${p.name}${fa!=null?`<span class="text-[10px] text-slate-500 font-semibold">${fa}€</span>`:''}<button onclick="removeMember('${g.id}','${pid}')" class="text-red-400">✕</button></span>`;
+            return `<span class="inline-flex items-center gap-1 bg-white border ${pd===true?'border-green-300':''} rounded-full px-2 py-0.5 text-xs">${pd===true?'<span class="text-green-600 font-bold" title="Πλήρωσε τον μήνα">✓</span>':pd===false?'<span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" title="Δεν έχει πληρώσει τον μήνα"></span>':''}${p.name}${gDays(g,pid)?`<span class="text-[10px] font-bold text-indigo-600 whitespace-nowrap">· μόνο ${gDays(g,pid).map(d=>DAYAB[d]).join('-')}</span>`:''}${fa!=null?`<span class="text-[10px] text-slate-500 font-semibold">${fa}€</span>`:''}<button onclick="removeMember('${g.id}','${pid}')" class="text-red-400">✕</button></span>`;
         }).join('');
         const opts=playersFull.filter(p=>!g.memberIds.includes(p.id)).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
         return `
@@ -9084,7 +9119,7 @@ async function openAttendance(gid){
     const { data:guests }=pilotOn() ? await sb.from('makeup_guests').select('player_id,player_name').eq('group_id',gid).eq('the_date',date) : { data:[] };
     const { data:aw }=pilotOn() ? await sb.from('makeup_needs').select('player_id').eq('group_id',gid).eq('missed_date',date).eq('kind','manual') : { data:[] };
     const away=new Set((aw||[]).map(x=>x.player_id));
-    box.innerHTML=g.memberIds.map(pid=>{
+    box.innerHTML=rosterOn(g,date).map(pid=>{
         const p=playersFull.find(x=>x.id===pid); if(!p) return '';
         const checked = sess?.id ? (existing[pid]!==false) : !away.has(pid); // default: παρών — εκτός αν ειδοποίησε ότι θα λείψει
         return `<label class="flex items-center justify-between py-1 text-xs border-b last:border-0"><span>${p.name}${away.has(pid)?' <span class="text-[10px] font-bold text-amber-600">· ειδοποίησε ότι θα λείψει</span>':''}</span><input type="checkbox" class="att-chk" data-pid="${pid}" ${checked?'checked':''}></label>`;
