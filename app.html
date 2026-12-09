@@ -5791,13 +5791,29 @@ function tabQuick(pid,label,price){
     document.getElementById('ptText-'+pid).focus();
 }
 // τι χρωστάει ο πελάτης: καρτέλα + (νέα clubs) η συνδρομή του μήνα που δεν πληρώθηκε
+// Συνολικό χρέος συνδρομών: από τον μήνα έναρξης του club (ΟΧΙ παλαιότερα) έως τον μήνα που δείχνει το «ΣΥΝΔΡΟΜΗ».
+// Κάθε αθλητής μετράει από τον 1ο μήνα που πλήρωσε μετά την έναρξη (ή από όταν μπήκε, αν δεν έχει πληρώσει ποτέ),
+// ώστε όποιος ήρθε αργότερα να μη «χρωστά» μήνες πριν έρθει. Ο Αύγουστος δεν χρεώνεται (καλοκαιρινή διακοπή).
+const OWE_FROM = { 'aoap':'2026-09', 'niki-demo':'2026-09' };
+function owedMonths(p){
+    const from=club && OWE_FROM[club.slug], to=subMonthValue(); if(!from || to<from) return null;
+    let first=null; payments.forEach(k=>{ const [pid,m]=k.split('|'); if(pid===p.id && m>=from && (!first || m<first)) first=m; });
+    let m=first || String(p.created_at||'').slice(0,7); if(!m || m<from) m=from;
+    const out=[];
+    while(m<=to){ if(!m.endsWith('-08') && !payments.has(p.id+'|'+m)) out.push(m);
+        const [y,mo]=m.split('-').map(Number); m=mo===12?`${y+1}-01`:`${y}-${String(mo+1).padStart(2,'0')}`; }
+    return out;
+}
 function owedOf(p){
     const tab=Number(tabOwed[p.id])||0;
-    const sub=(newFeature() && subsOn && isOwner && paysSub(p) && !payments.has(p.id+'|'+subMonthValue())) ? (Number(subAmt(p))||0) : 0;
-    return { tab, sub, total: tab+sub };
+    const on=newFeature() && subsOn && isOwner && paysSub(p);
+    const ms=(on && pilotOn()) ? owedMonths(p) : null;
+    const sub=!on ? 0 : ms ? ms.length*(Number(subAmt(p))||0) : (!payments.has(p.id+'|'+subMonthValue()) ? (Number(subAmt(p))||0) : 0);
+    return { tab, sub, total: tab+sub, months: ms && sub ? ms : null };
 }
-function oweLabel(o){ return o.total ? 'Χρωστάει '+eur(o.total) : ''; }
-function oweTitle(o){ return [o.sub?'Συνδρομή μήνα '+eur(o.sub):'', o.tab?'Καρτέλα '+eur(o.tab):''].filter(Boolean).join(' + '); }
+const _mLbl=m=>_GRMONTH[+m.slice(5,7)-1]+(m.slice(0,4)!==cbToday().slice(0,4)?' '+m.slice(2,4):'');
+function oweLabel(o){ return o.total ? 'Χρωστάει '+eur(o.total)+(o.months && o.months.length>1 ? ' · '+o.months.map(_mLbl).join('+') : '') : ''; }
+function oweTitle(o){ return [o.sub?(o.months?'Συνδρομές '+o.months.map(_mLbl).join(', ')+' ('+eur(o.sub)+')':'Συνδρομή μήνα '+eur(o.sub)):'', o.tab?'Καρτέλα '+eur(o.tab):''].filter(Boolean).join(' + '); }
 async function tabChanged(pid){
     await loadTabOwed(); await loadPlayerTab(pid);
     // ανανέωσε μόνο το σήμα της γραμμής, χωρίς να κλείσει η καρτέλα
