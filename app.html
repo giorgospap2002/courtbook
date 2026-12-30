@@ -5160,7 +5160,11 @@ function groupFree(gid, date){
 function mgAwayOpts(pid){
     const gids=(isOwner?groups:myCoachGroups()).filter(g=>(g.memberIds||[]).includes(pid)).map(g=>g.id);
     const taken=new Set(_mgAway.filter(x=>x.player_id===pid).map(x=>x.group_id+'|'+x.missed_date));
-    const s=upcomingSessions(gids, 28).filter(x=>!taken.has(x.gid+'|'+x.date) && memOn(groups.find(g=>g.id===x.gid),pid,x.date));
+    const last=new Date(cbToday()+'T12:00:00'); last.setDate(last.getDate()+28); const lastS=cbDateStr(last);
+    const mk=trainingOverrides.filter(o=>o.kind==='extra' && o.makeup_for && gids.includes(o.group_id) && o.the_date>=cbToday() && o.the_date<=lastS)
+        .map(o=>({ gid:o.group_id, date:o.the_date, time:o.start_time, gname:(o.training_groups?.name||(groups.find(g=>g.id===o.group_id)||{}).name||'')+' (αναπλήρωση)' }));
+    const s=upcomingSessions(gids, 28).concat(mk).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+        .filter(x=>!taken.has(x.gid+'|'+x.date) && memOn(groups.find(g=>g.id===x.gid),pid,x.date));
     return s.length ? s.map(x=>`<option value="${x.gid}|${x.date}">${DAYAB[new Date(x.date+'T12:00:00').getDay()]} ${cbFmtDate(x.date)} ${x.time} · ${cbEsc(x.gname)}</option>`).join('')
                     : '<option value="">Καμία προπόνηση τις επόμενες 4 εβδομάδες</option>';
 }
@@ -5190,7 +5194,7 @@ async function renderGuestMakeups(){
     const list=(myG && _mgMineOnly) ? _mgCand.filter(x=>x.mine) : _mgCand;
     const shownGuests = myG ? _mgGuests.filter(x=>myG.has(x.missed_group_id) || myG.has(x.group_id)) : _mgGuests;   // οι ελεύθερες θέσεις μετράνε ΟΛΕΣ
     const cand=(_mgAll?list:list.slice(0,10)).map(x=>{
-        const k=key(x), open=_mgPick===k, other=myG && !x.mine;   // other: αθλητής άλλου προπονητή → μόνο στα δικά μου τμήματα
+        const k=key(x), open=isOwner && _mgPick===k, other=false;   // other: αθλητής άλλου προπονητή → μόνο στα δικά μου τμήματα
         let opts='', full=0;
         if(open){
             const byDay=new Map();
@@ -5209,8 +5213,8 @@ async function renderGuestMakeups(){
                 <div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">${cbEsc(x.player_name||'')}${myG&&x.mine?' <span class="text-[10px] font-bold text-brand">· δικός σου</span>':''}</p>
                     <p class="text-[11px] text-slate-500">${cbEsc(x.group_name||'')}${x.coach?` · <b class="text-slate-600">${cbEsc(x.coach)}</b>`:''}</p>
                     <p class="text-[11px] text-slate-500">${x.missed_date>=cbToday()?'λείπει':'έχασε'} ${DAYAB[new Date(x.missed_date+'T12:00:00').getDay()]} ${cbFmtDate(x.missed_date)} <span class="text-[10px] ${x.source==='absence'?'text-red-500':'text-amber-600'}">· ${x.source==='absence'?'απουσία':(x.missed_date>=cbToday()?'θα λείψει':'ειδοποίησε')}</span>${x.phone?` · <a href="tel:${cbEsc(x.phone)}" class="text-brand font-semibold">τηλ. ${cbEsc(x.phone)}</a>`:''}</p></div>
-                <button onclick="_mgPick=${open?'null':`'${k}'`};renderGuestMakeups()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex-shrink-0 ${open?'bg-slate-100 text-slate-600':other?'bg-blue-50 text-blue-700 border border-blue-200':'bg-brand text-white'}">${open?'Κλείσιμο':other?'Στο τμήμα μου':'Κανόνισε'}</button>
-                ${x.mine?`<button onclick="dismissNeed('${x.player_id}','${x.missed_date}','${x.group_id||''}','${x.need_id||''}')" title="${x.source==='manual'?'Ακύρωση «θα λείψει»':'Δεν χρειάζεται αναπλήρωση'}" class="text-slate-400 text-xs px-1">✕</button>`:''}
+                ${isOwner?`<button onclick="_mgPick=${open?'null':`'${k}'`};renderGuestMakeups()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex-shrink-0 ${open?'bg-slate-100 text-slate-600':'bg-brand text-white'}">${open?'Κλείσιμο':'Κανόνισε'}</button>`:''}
+                ${isOwner || (x.mine && x.source==='manual' && x.missed_date>=cbToday())?`<button onclick="dismissNeed('${x.player_id}','${x.missed_date}','${x.group_id||''}','${x.need_id||''}')" title="${x.source==='manual'?'Ακύρωση «θα λείψει»':'Δεν χρειάζεται αναπλήρωση'}" class="text-slate-400 text-xs px-1">✕</button>`:''}
             </div>
             ${open?`<div class="mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                 ${opts?`<p class="text-[11px] font-bold text-slate-600 mb-1">${other?'Σε ποια δική σου προπόνηση θα έρθει;':'Σε ποια προπόνηση θα έρθει;'} (αφού μιλήσεις μαζί του)</p>
@@ -5222,7 +5226,7 @@ async function renderGuestMakeups(){
         </div>`;
     }).join('');
     const guestsHtml=shownGuests.map(x=>{ const s=sess.find(z=>z.gid===x.group_id && z.date===x.the_date && z.time===x.start_time);
-        const canDel=!myG || myG.has(x.missed_group_id) || myG.has(x.group_id);
+        const canDel=!myG;   // μόνο η γραμματεία
         return `<div class="flex items-center gap-2 py-1.5 text-xs border-b border-slate-100 last:border-0">
             <span class="flex-1 min-w-0 truncate"><b>${cbEsc(x.player_name||'')}</b> → ${cbEsc(gName(x.group_id))} · ${cbFmtDate(x.the_date)} ${x.start_time}${s?' · '+cbEsc(courtName(s.court)):''}${x.missed_date?` <span class="text-slate-400">(για ${cbFmtDate(x.missed_date)})</span>`:''}</span>
             ${myG && myG.has(x.group_id) && !myG.has(x.missed_group_id) ? `<span class="text-[10px] text-blue-600 flex-shrink-0">έρχεται σε εσένα</span>`:''}
@@ -5232,7 +5236,7 @@ async function renderGuestMakeups(){
         <p class="font-bold mb-1">🔁 Αναπληρώσεις</p>
         <p class="text-[11px] text-slate-500 mb-3">${isOwner
             ? 'Όλοι όσοι έχασαν προπόνηση και περιμένουν αναπλήρωση, με τμήμα και προπονητή. Μιλάς με τον αθλητή και τον βάζεις μία φορά σε προπόνηση με ελεύθερη θέση· το βλέπει στο κινητό του και ο προπονητής στο παρουσιολόγιο.'
-            : 'Όλοι όσοι περιμένουν αναπλήρωση στο club, με τμήμα και προπονητή. Τους δικούς σου τους βάζεις σε οποιαδήποτε προπόνηση με ελεύθερη θέση· των άλλων προπονητών, στα δικά σου τμήματα αν έχεις θέση.'}</p>
+            : 'Όλοι όσοι περιμένουν αναπλήρωση στο club, με τμήμα και προπονητή. Τις αναπληρώσεις τις κανονίζει η γραμματεία· εσύ δηλώνεις από πριν ποιος θα λείψει, και οι απουσίες του παρουσιολογίου μπαίνουν εδώ μόνες τους.'}</p>
         <button onclick="_mgAddOpen=!_mgAddOpen;renderGuestMakeups()" class="w-full mb-3 py-2.5 rounded-xl text-sm font-bold ${_mgAddOpen?'bg-slate-100 text-slate-600':'bg-amber-50 text-amber-800 border border-amber-200'}">${_mgAddOpen?'Κλείσιμο':'📅 Κάποιος θα λείψει; Δήλωσέ το από πριν'}</button>
         ${_mgAddOpen?`<div class="grid grid-cols-12 gap-2 mb-3 p-2 bg-slate-50 rounded-lg">
             <select id="mgP" onchange="document.getElementById('mgS').innerHTML=mgAwayOpts(this.value)" class="col-span-12 sm:col-span-5 px-2 py-2 border border-slate-200 rounded-lg text-xs bg-white">${players.map(p=>`<option value="${p.id}">${cbEsc(p.name)}</option>`).join('')}</select>
