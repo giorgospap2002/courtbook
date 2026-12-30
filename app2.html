@@ -485,6 +485,7 @@ hr,.border-t,.border-b{border-color:var(--line)}
             <button id="athletesTabBtn" data-tab="athletes" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5"/><path d="M12 11.8v4.4M10.4 13.2l1.6-1.4"/></svg>Αθλητές</button>
             <button id="myScheduleTabBtn" data-tab="myschedule" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h3M8 17h6"/></svg>Το πρόγραμμά μου</button>
             <button id="attendanceTabBtn" data-tab="attendance" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.2l2.8 2.8L16.5 9"/></svg>Παρουσίες <span id="absBadgeCoach" class="hidden ml-1 bg-red-500 text-white rounded-full px-1.5 text-[10px]"></span></button>
+            <button id="makeupsTabBtn" data-tab="makeups" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium">Αναπληρώσεις <span id="mkBadge" class="hidden ml-1 bg-blue-600 text-white rounded-full px-1.5 text-[10px]"></span></button>
             <button id="trainingTabBtn" data-tab="training" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l6-6"/><ellipse cx="14.5" cy="9.5" rx="5" ry="6" transform="rotate(45 14.5 9.5)"/><circle cx="6" cy="6" r="1.6"/></svg>Προπονήσεις <span id="absBadge" class="hidden ml-1 bg-red-500 text-white rounded-full px-1.5 text-[10px]"></span></button>
             <button id="clinicsTabBtn" data-tab="clinics" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium">Clinics</button>
             <button id="tournamentsTabBtn" data-tab="tournaments" class="tab-btn hidden flex-shrink-0 whitespace-nowrap px-3 sm:px-4 py-3 text-xs text-slate-400 border-b-2 border-transparent font-medium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z"/></svg>Τουρνουά</button>
@@ -776,7 +777,6 @@ hr,.border-t,.border-b{border-color:var(--line)}
 
         <!-- Εκκρεμείς αναπληρώσεις (εμφανίζεται μόνο αν υπάρχουν) -->
         <div id="makeupCard"></div>
-        <div id="guestMakeupCard"></div>
 
         <!-- Πρόγραμμα Προπονήσεων (επαναλαμβανόμενο) -->
         <div class="bg-white rounded-2xl p-5 shadow-sm anim-up">
@@ -870,7 +870,12 @@ hr,.border-t,.border-b{border-color:var(--line)}
             <p class="text-[11px] text-slate-400 mb-4">Διάλεξε ημερομηνία και πέρνα παρουσιολόγιο στα γκρουπ σου.</p>
             <div id="coachGroups" class="space-y-3"></div>
         </div>
-        <div id="coachMakeupCard"></div>
+    </div>
+
+    <!-- ΑΝΑΠΛΗΡΩΣΕΙΣ (pilot): γραμματεία + όλοι οι προπονητές -->
+    <div id="tab-makeups" class="tab-panel hidden flex-1 max-w-4xl w-full mx-auto p-4 space-y-4">
+        <div id="makeupsBoard"></div>
+        <div id="freeSpotsCard"></div>
     </div>
 
     <div id="tab-accounts" class="tab-panel hidden flex-1 max-w-4xl w-full mx-auto p-4 space-y-4">
@@ -1728,6 +1733,7 @@ async function enterApp(){
               .then(({ count })=>{ if(count>0) document.getElementById('athletesTabBtn').classList.remove('hidden'); });
         document.getElementById('settingsTabBtn').classList.remove('hidden');
         if(pilotOn()){
+            document.getElementById('makeupsTabBtn').classList.remove('hidden');
             document.getElementById('inventoryTabBtn').classList.remove('hidden');
             document.getElementById('newMemberBtn').classList.remove('hidden');
             const rh=document.getElementById('rosterHint');
@@ -1743,6 +1749,7 @@ async function enterApp(){
         document.getElementById('mytrainingsTabBtn').classList.add('hidden');
         document.getElementById('myScheduleTabBtn').classList.remove('hidden');
         if(coachesOn) document.getElementById('attendanceTabBtn').classList.remove('hidden');
+        if(coachesOn && pilotOn()) document.getElementById('makeupsTabBtn').classList.remove('hidden');
         // «loadRoster()» φορτώνει άλλη μεταβλητή (roster, για αναζήτηση
         // πελάτη) — ο προπονητής χρειάζεται τα ίδια δεδομένα με τη
         // γραμματεία (playersFull), απλώς βλέπει λιγότερα λόγω RLS.
@@ -2030,6 +2037,7 @@ function switchTab(tab){
     if(tab==='top') renderTop();
     if(tab==='myschedule'){ renderMySchedule(); if(clinicsOn) renderMyLessons(); }
     if(tab==='attendance') renderCoachAttendance();
+    if(tab==='makeups') Promise.all([playersFull.length?0:loadPlayersFull(), groups.length?0:loadGroups()]).then(renderGuestMakeups);
     if(tab==='tournaments') renderTournaments();
     if(tab==='clinics'){ renderLessons(); renderClinics(); }
     if(tab==='settings') renderSettings();
@@ -2509,7 +2517,7 @@ async function mrContinue(id){
 // Club μελών: μόνο ό,τι αφορά κρατήσεις — όχι προπονήσεις, αποθήκη, τουρνουά, clinics
 function applyMemberMode(){
     if(!mrOn()) return;
-    ['mytrainingsTabBtn','trainingTabBtn','athletesTabBtn','myScheduleTabBtn','attendanceTabBtn','clinicsTabBtn','tournamentsTabBtn','inventoryTabBtn','topTabBtn']
+    ['mytrainingsTabBtn','makeupsTabBtn','trainingTabBtn','athletesTabBtn','myScheduleTabBtn','attendanceTabBtn','clinicsTabBtn','tournamentsTabBtn','inventoryTabBtn','topTabBtn']
         .forEach(id=>{ const b=document.getElementById(id); if(b) b.classList.add('hidden'); });
     // ο έλεγχος «Αθλητές» τρέχει ασύγχρονα — ξανακρύψ' το αν εμφανιστεί
     setTimeout(()=>document.getElementById('athletesTabBtn')?.classList.add('hidden'), 2500);
@@ -5286,7 +5294,9 @@ let _mgCand=[], _mgGuests=[], _mgAway=[], _mgPick=null, _mgAddOpen=false, _mgAll
 const awayOn = (gid, date) => { const g=groups.find(x=>x.id===gid)||{};
     return new Set(_mgAway.filter(x=>x.group_id===gid && x.missed_date===date && (g.memberIds||[]).includes(x.player_id)).map(x=>x.player_id)).size; };
 function groupFree(gid, date){
-    const g=groups.find(x=>x.id===gid); if(!g || !g.max_athletes) return null;
+    const g=groups.find(x=>x.id===gid); if(!g) return null;
+    if(g.unlimited) return Infinity;                      // «χωρίς όριο» (π.χ. παιδικά): δέχεται πάντα
+    if(!g.max_athletes) return null;
     return g.max_athletes - rosterOn(g,date).length - _mgGuests.filter(x=>x.group_id===gid && x.the_date===date).length + awayOn(gid, date);
 }
 // ο αθλητής: οι επόμενες προπονήσεις των γκρουπ του (για «θα λείψει»)
@@ -5294,87 +5304,127 @@ function mgAwayOpts(pid){
     const gids=(isOwner?groups:myCoachGroups()).filter(g=>(g.memberIds||[]).includes(pid)).map(g=>g.id);
     const taken=new Set(_mgAway.filter(x=>x.player_id===pid).map(x=>x.group_id+'|'+x.missed_date));
     const s=upcomingSessions(gids, 28).filter(x=>!taken.has(x.gid+'|'+x.date) && memOn(groups.find(g=>g.id===x.gid),pid,x.date));
-    return s.length ? s.map(x=>`<option value="${x.gid}|${x.date}">${cbFmtDate(x.date)} ${x.time} · ${cbEsc(x.gname)}</option>`).join('')
+    return s.length ? s.map(x=>`<option value="${x.gid}|${x.date}">${DAYAB[new Date(x.date+'T12:00:00').getDay()]} ${cbFmtDate(x.date)} ${x.time} · ${cbEsc(x.gname)}</option>`).join('')
                     : '<option value="">Καμία προπόνηση τις επόμενες 4 εβδομάδες</option>';
 }
-const freeLbl = n => n===1 ? '1 ελεύθερη θέση' : `${n} ελεύθερες θέσεις`;
+const freeLbl = n => n===Infinity ? 'χωρίς όριο' : n===1 ? '1 ελεύθερη θέση' : `${n} ελεύθερες θέσεις`;
+let _mgMineOnly=false, _mgDay=null;
 async function renderGuestMakeups(){
-    const el=document.getElementById(isOwner?'guestMakeupCard':'coachMakeupCard'); if(!el) return;
-    // προπονητής: μόνο οι αθλητές των δικών του γκρουπ (το ίδιο ισχύει και στη βάση)
+    const el=document.getElementById('makeupsBoard'); if(!el) return;
+    // γραμματεία: όλα · προπονητής: ΒΛΕΠΕΙ όλους, διαχειρίζεται τους δικούς του (mine) και βάζει άλλων στα δικά του τμήματα
     const myG = isOwner ? null : new Set(myCoachGroups().map(g=>g.id));
-    const [c,g,aw]=await Promise.all([
-        sb.rpc('makeup_candidates',{ p_club_id:club.id }),
+    let [c,g,aw]=await Promise.all([
+        sb.rpc('makeup_board',{ p_club_id:club.id }),
         sb.from('makeup_guests').select('*').eq('club_id',club.id).gte('the_date',cbToday()).order('the_date'),
         sb.from('makeup_needs').select('player_id,group_id,missed_date').eq('club_id',club.id).eq('kind','manual').gte('missed_date',cbToday())]);
+    if(c.error){ c=await sb.rpc('makeup_candidates',{ p_club_id:club.id }); (c.data||[]).forEach(x=>x.mine=true); }
     _mgAway=aw.data||[];
     // ίδιος αθλητής/μέρα/γκρουπ από «θα λείψει» ΚΑΙ από το παρουσιολόγιο → μία γραμμή (η ειδοποίηση)
     const _seen=new Set(), _all=c.data||[];
     _mgCand=_all.filter(x=>x.source==='manual' || !_all.some(y=>y.source==='manual' && y.player_id===x.player_id && y.missed_date===x.missed_date && y.group_id===x.group_id))
         .filter(x=>{ const k=x.player_id+'|'+x.missed_date+'|'+x.group_id; if(_seen.has(k)) return false; _seen.add(k); return true; });
     _mgGuests=g.data||[];
+    const badge=document.getElementById('mkBadge');
+    if(badge){ badge.textContent=_mgCand.length; badge.classList.toggle('hidden', !_mgCand.length); }
     const gName=id=>(groups.find(x=>x.id===id)||{}).name||'';
     const key=x=>`${x.player_id}|${x.missed_date}|${x.group_id||''}`;
-    const sess=upcomingSessions(null), noLimit=isOwner ? groups.filter(x=>!x.max_athletes) : [];
+    const sess=upcomingSessions(null), noLimit=isOwner ? groups.filter(x=>!x.max_athletes && !x.unlimited) : [];
+    const mineN=_mgCand.filter(x=>x.mine).length;
+    const list=(myG && _mgMineOnly) ? _mgCand.filter(x=>x.mine) : _mgCand;
     const shownGuests = myG ? _mgGuests.filter(x=>myG.has(x.missed_group_id) || myG.has(x.group_id)) : _mgGuests;   // οι ελεύθερες θέσεις μετράνε ΟΛΕΣ
-    const cand=(_mgAll?_mgCand:_mgCand.slice(0,5)).map(x=>{
-        const k=key(x), open=_mgPick===k;
+    const cand=(_mgAll?list:list.slice(0,10)).map(x=>{
+        const k=key(x), open=_mgPick===k, other=myG && !x.mine;   // other: αθλητής άλλου προπονητή → μόνο στα δικά μου τμήματα
         let opts='', full=0;
         if(open){
             const byDay=new Map();
             const mine=new Set(groups.filter(gr=>(gr.memberIds||[]).includes(x.player_id)).map(gr=>gr.id)); if(x.group_id) mine.add(x.group_id);
             const taken=new Set(_mgGuests.filter(z=>z.player_id===x.player_id).map(z=>z.group_id+'|'+z.the_date));
-            sess.filter(s=>!mine.has(s.gid) && !taken.has(s.gid+'|'+s.date)).forEach(s=>{
+            sess.filter(s=>!mine.has(s.gid) && !taken.has(s.gid+'|'+s.date) && (!other || myG.has(s.gid))).forEach(s=>{
                 const f=groupFree(s.gid,s.date); if(f===null) return;
                 if(f>0){ if(!byDay.has(s.date)) byDay.set(s.date,'');
                     byDay.set(s.date, byDay.get(s.date)+`<option value="${s.sid}|${s.date}">${s.time} · ${cbEsc(s.gname)} · ${cbEsc(courtName(s.court))}${s.coach?' · '+cbEsc(s.coach):''} · ${freeLbl(f)}</option>`); }
                 else full++;
             });
-            byDay.forEach((o,dt)=>{ opts+=`<optgroup label="${cbFmtDate(dt)}">${o}</optgroup>`; });
+            byDay.forEach((o,dt)=>{ opts+=`<optgroup label="${DAYAB[new Date(dt+'T12:00:00').getDay()]} ${cbFmtDate(dt)}">${o}</optgroup>`; });
         }
         return `<div class="py-2 border-b border-slate-100 last:border-0">
             <div class="flex items-center gap-2">
-                <div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">${cbEsc(x.player_name||'')}</p>
-                    <p class="text-[11px] text-slate-500">${cbEsc(x.group_name||'')} · ${x.missed_date>=cbToday()?'λείπει':'έχασε'} ${cbFmtDate(x.missed_date)} <span class="text-[10px] ${x.source==='absence'?'text-red-500':'text-amber-600'}">· ${x.source==='absence'?'απουσία':(x.missed_date>=cbToday()?'θα λείψει':'ειδοποίησε')}</span>${x.phone?` · <a href="tel:${cbEsc(x.phone)}" class="text-brand font-semibold">τηλ. ${cbEsc(x.phone)}</a>`:''}</p></div>
-                <button onclick="_mgPick=${open?'null':`'${k}'`};renderGuestMakeups()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${open?'bg-slate-100 text-slate-600':'bg-brand text-white'}">${open?'Κλείσιμο':'Κανόνισε'}</button>
-                <button onclick="dismissNeed('${x.player_id}','${x.missed_date}','${x.group_id||''}','${x.need_id||''}')" title="${x.source==='manual'?'Ακύρωση «θα λείψει»':'Δεν χρειάζεται αναπλήρωση'}" class="text-slate-400 text-xs px-1">✕</button>
+                <div class="flex-1 min-w-0"><p class="text-sm font-semibold truncate">${cbEsc(x.player_name||'')}${myG&&x.mine?' <span class="text-[10px] font-bold text-brand">· δικός σου</span>':''}</p>
+                    <p class="text-[11px] text-slate-500">${cbEsc(x.group_name||'')}${x.coach?` · <b class="text-slate-600">${cbEsc(x.coach)}</b>`:''}</p>
+                    <p class="text-[11px] text-slate-500">${x.missed_date>=cbToday()?'λείπει':'έχασε'} ${DAYAB[new Date(x.missed_date+'T12:00:00').getDay()]} ${cbFmtDate(x.missed_date)} <span class="text-[10px] ${x.source==='absence'?'text-red-500':'text-amber-600'}">· ${x.source==='absence'?'απουσία':(x.missed_date>=cbToday()?'θα λείψει':'ειδοποίησε')}</span>${x.phone?` · <a href="tel:${cbEsc(x.phone)}" class="text-brand font-semibold">τηλ. ${cbEsc(x.phone)}</a>`:''}</p></div>
+                <button onclick="_mgPick=${open?'null':`'${k}'`};renderGuestMakeups()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex-shrink-0 ${open?'bg-slate-100 text-slate-600':other?'bg-blue-50 text-blue-700 border border-blue-200':'bg-brand text-white'}">${open?'Κλείσιμο':other?'Στο τμήμα μου':'Κανόνισε'}</button>
+                ${x.mine?`<button onclick="dismissNeed('${x.player_id}','${x.missed_date}','${x.group_id||''}','${x.need_id||''}')" title="${x.source==='manual'?'Ακύρωση «θα λείψει»':'Δεν χρειάζεται αναπλήρωση'}" class="text-slate-400 text-xs px-1">✕</button>`:''}
             </div>
             ${open?`<div class="mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
-                ${opts?`<p class="text-[11px] font-bold text-slate-600 mb-1">Σε ποια προπόνηση θα έρθει; (αφού μιλήσεις μαζί του)</p>
+                ${opts?`<p class="text-[11px] font-bold text-slate-600 mb-1">${other?'Σε ποια δική σου προπόνηση θα έρθει;':'Σε ποια προπόνηση θα έρθει;'} (αφού μιλήσεις μαζί του)</p>
                 <select id="mgSess" class="w-full px-2 py-2 border border-slate-200 rounded-lg text-xs bg-white">${opts}</select>
                 <button onclick="assignGuest('${x.player_id}','${x.missed_date}','${x.group_id||''}')" class="w-full mt-2 py-2 bg-brand text-white rounded-lg text-xs font-bold">Βάλε τον/την ${cbEsc((x.player_name||'').split(' ')[0])} σε αυτή την προπόνηση</button>`
-                :`<p class="text-[11px] text-slate-500">Δεν υπάρχει προπόνηση με ελεύθερη θέση τις επόμενες 14 μέρες.</p>`}
+                :`<p class="text-[11px] text-slate-500">${other?'Τα τμήματά σου δεν έχουν ελεύθερη θέση':'Δεν υπάρχει προπόνηση με ελεύθερη θέση'} τις επόμενες 14 μέρες.</p>`}
                 ${full?`<p class="text-[10px] text-slate-400 mt-1.5">Πλήρεις προπονήσεις που δεν εμφανίζονται: ${full}</p>`:''}
             </div>`:''}
         </div>`;
     }).join('');
     const guestsHtml=shownGuests.map(x=>{ const s=sess.find(z=>z.gid===x.group_id && z.date===x.the_date && z.time===x.start_time);
+        const canDel=!myG || myG.has(x.missed_group_id) || myG.has(x.group_id);
         return `<div class="flex items-center gap-2 py-1.5 text-xs border-b border-slate-100 last:border-0">
             <span class="flex-1 min-w-0 truncate"><b>${cbEsc(x.player_name||'')}</b> → ${cbEsc(gName(x.group_id))} · ${cbFmtDate(x.the_date)} ${x.start_time}${s?' · '+cbEsc(courtName(s.court)):''}${x.missed_date?` <span class="text-slate-400">(για ${cbFmtDate(x.missed_date)})</span>`:''}</span>
-            ${!myG || myG.has(x.missed_group_id) ? `<button onclick="delGuest('${x.id}')" class="text-red-400 flex-shrink-0">✕</button>` : `<span class="text-[10px] text-blue-600 flex-shrink-0">έρχεται σε εσένα</span>`}</div>`; }).join('');
+            ${myG && myG.has(x.group_id) && !myG.has(x.missed_group_id) ? `<span class="text-[10px] text-blue-600 flex-shrink-0">έρχεται σε εσένα</span>`:''}
+            ${canDel ? `<button onclick="delGuest('${x.id}')" class="text-red-400 flex-shrink-0">✕</button>` : ''}</div>`; }).join('');
     const players=playersFull.filter(p=>groups.some(g=>(!myG || myG.has(g.id)) && (g.memberIds||[]).includes(p.id))).sort((a,b)=>a.name.localeCompare(b.name));
     cbSetHtml(el, `<div class="bg-white rounded-2xl p-5 shadow-sm border border-blue-100">
-        <p class="font-bold mb-1">Αναπληρώσεις αθλητών σε άλλο γκρουπ</p>
+        <p class="font-bold mb-1">Αναπληρώσεις</p>
         <p class="text-[11px] text-slate-500 mb-3">${isOwner
-            ? 'Εμφανίζονται μόνο προπονήσεις με ελεύθερη θέση, με βάση το όριο αθλητών κάθε τμήματος. Μιλάς με τον αθλητή και τον βάζεις ως επισκέπτη μία φορά· το βλέπει στο κινητό του και ο προπονητής στο παρουσιολόγιο.'
-            : 'Όσοι έλειψαν από τα γκρουπ σου. Τους βάζεις μία φορά σε άλλη προπόνηση με ελεύθερη θέση (οποιουδήποτε προπονητή)· το βλέπουν στο κινητό τους, η γραμματεία και ο προπονητής εκείνου του γκρουπ.'}</p>
-        ${noLimit.length?`<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-2 mb-3">
-            <p>${noLimit.length<=3 ? `Χωρίς όριο αθλητών (δεν δέχονται αναπλήρωση): ${noLimit.map(x=>cbEsc(x.name)).join(', ')}.` : `${noLimit.length} τμήματα χωρίς όριο αθλητών — δεν δέχονται αναπλήρωση.`}</p>
-            <div class="flex items-center gap-2 mt-1.5 flex-wrap"><span>Όριο για ${noLimit.length===1?'αυτό':'όλα αυτά'}:</span>
-                <input id="mgBulkMax" type="number" min="1" max="500" placeholder="π.χ. 8" class="w-16 px-2 py-1 border border-amber-200 rounded-lg text-xs bg-white">
-                <button onclick="bulkGroupMax()" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold">Εφαρμογή</button>
-                <span class="text-amber-700/70">· αλλάζει μετά ανά τμήμα στις «Προπονήσεις»</span></div>
-        </div>`:''}
-        <div class="flex items-center justify-between mb-1"><p class="text-[10px] font-bold text-slate-500 uppercase">Χρειάζονται αναπλήρωση (${_mgCand.length})</p>
-            <button onclick="_mgAddOpen=!_mgAddOpen;renderGuestMakeups()" class="text-[11px] text-brand font-semibold">${_mgAddOpen?'Κλείσιμο':'+ Θα λείψει (ειδοποίηση)'}</button></div>
-        ${_mgAddOpen?`<div class="grid grid-cols-12 gap-2 mb-2 p-2 bg-slate-50 rounded-lg">
+            ? 'Όλοι όσοι έχασαν προπόνηση και περιμένουν αναπλήρωση, με τμήμα και προπονητή. Μιλάς με τον αθλητή και τον βάζεις μία φορά σε προπόνηση με ελεύθερη θέση· το βλέπει στο κινητό του και ο προπονητής στο παρουσιολόγιο.'
+            : 'Όλοι όσοι περιμένουν αναπλήρωση στο club, με τμήμα και προπονητή. Τους δικούς σου τους βάζεις σε οποιαδήποτε προπόνηση με ελεύθερη θέση· των άλλων προπονητών, στα δικά σου τμήματα αν έχεις θέση.'}</p>
+        <button onclick="_mgAddOpen=!_mgAddOpen;renderGuestMakeups()" class="w-full mb-3 py-2.5 rounded-xl text-sm font-bold ${_mgAddOpen?'bg-slate-100 text-slate-600':'bg-amber-50 text-amber-800 border border-amber-200'}">${_mgAddOpen?'Κλείσιμο':'Κάποιος θα λείψει; Δήλωσέ το από πριν'}</button>
+        ${_mgAddOpen?`<div class="grid grid-cols-12 gap-2 mb-3 p-2 bg-slate-50 rounded-lg">
             <select id="mgP" onchange="document.getElementById('mgS').innerHTML=mgAwayOpts(this.value)" class="col-span-12 sm:col-span-5 px-2 py-2 border border-slate-200 rounded-lg text-xs bg-white">${players.map(p=>`<option value="${p.id}">${cbEsc(p.name)}</option>`).join('')}</select>
             <select id="mgS" class="col-span-8 sm:col-span-5 px-2 py-2 border border-slate-200 rounded-lg text-xs bg-white">${players.length?mgAwayOpts(players[0].id):''}</select>
             <button onclick="addNeed()" class="col-span-4 sm:col-span-2 bg-brand text-white rounded-lg text-xs font-bold">Θα λείψει</button>
-            <p class="col-span-12 text-[10px] text-slate-400">Ειδοποίησε ότι δεν θα έρθει: η θέση του εκείνη τη μέρα ελευθερώνεται για αναπλήρωση άλλου, κι ο ίδιος μπαίνει στη λίστα για να του βρεις άλλη προπόνηση. Οι απουσίες από τα παρουσιολόγια μπαίνουν εδώ μόνες τους.</p></div>`:''}
+            <p class="col-span-12 text-[10px] text-slate-400">Διάλεξε αθλητή και ποια προπόνηση θα χάσει (έως 4 εβδομάδες μπροστά). Η θέση του εκείνη τη μέρα ελευθερώνεται για αναπλήρωση άλλου, κι ο ίδιος μπαίνει στη λίστα για να του βρεθεί άλλη προπόνηση. Οι απουσίες από τα παρουσιολόγια μπαίνουν εδώ μόνες τους.</p></div>`:''}
+        ${noLimit.length?`<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-2 mb-3">
+            <p>${noLimit.length<=3 ? `Χωρίς ρύθμιση ορίου (δεν δέχονται αναπλήρωση): ${noLimit.map(x=>cbEsc(x.name)).join(', ')}.` : `${noLimit.length} τμήματα χωρίς ρύθμιση ορίου — δεν δέχονται αναπλήρωση.`}</p>
+            <div class="flex items-center gap-2 mt-1.5 flex-wrap"><span>Όριο για ${noLimit.length===1?'αυτό':'όλα αυτά'}:</span>
+                <input id="mgBulkMax" type="number" min="1" max="500" placeholder="π.χ. 8" class="w-16 px-2 py-1 border border-amber-200 rounded-lg text-xs bg-white">
+                <button onclick="bulkGroupMax()" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold">Εφαρμογή</button>
+                <span class="text-amber-700/70">· ή «χωρίς όριο» ανά τμήμα στις «Προπονήσεις»</span></div>
+        </div>`:''}
+        <div class="flex items-center justify-between mb-1 gap-2"><p class="text-[10px] font-bold text-slate-500 uppercase">Χρειάζονται αναπλήρωση (${list.length})</p>
+            ${myG?`<div class="flex text-[11px] font-semibold bg-slate-100 rounded-lg p-0.5">
+                <button onclick="_mgMineOnly=false;renderGuestMakeups()" class="px-2 py-0.5 rounded-md ${!_mgMineOnly?'bg-white shadow-sm text-slate-800':'text-slate-500'}">Όλοι (${_mgCand.length})</button>
+                <button onclick="_mgMineOnly=true;renderGuestMakeups()" class="px-2 py-0.5 rounded-md ${_mgMineOnly?'bg-white shadow-sm text-slate-800':'text-slate-500'}">Δικοί μου (${mineN})</button></div>`:''}</div>
         ${cand||'<p class="text-[11px] text-slate-400 mb-1">Κανείς αυτή τη στιγμή </p>'}
-        ${_mgCand.length>5?`<button onclick="_mgAll=!_mgAll;renderGuestMakeups()" class="w-full mt-1 py-1.5 text-[11px] font-semibold text-brand bg-slate-50 rounded-lg">${_mgAll?'Δείξε λιγότερους':`Δείξε όλους (${_mgCand.length})`}</button>`:''}
+        ${list.length>10?`<button onclick="_mgAll=!_mgAll;renderGuestMakeups()" class="w-full mt-1 py-1.5 text-[11px] font-semibold text-brand bg-slate-50 rounded-lg">${_mgAll?'Δείξε λιγότερους':`Δείξε όλους (${list.length})`}</button>`:''}
         <p class="text-[10px] font-bold text-slate-500 uppercase mt-4 mb-1">Κανονισμένες (${shownGuests.length})</p>
         ${guestsHtml||'<p class="text-[11px] text-slate-400">Καμία ακόμα</p>'}
+    </div>`);
+    renderFreeSpots(sess);
+}
+// «Ελεύθερες θέσεις»: ανά μέρα (14 μέρες), οι προπονήσεις που χωράνε αναπλήρωση
+function renderFreeSpots(sess){
+    const el=document.getElementById('freeSpotsCard'); if(!el) return;
+    sess=sess||upcomingSessions(null);
+    const days=[]; for(let i=0;i<14;i++){ const d=new Date(cbToday()+'T12:00:00'); d.setDate(d.getDate()+i); days.push(cbDateStr(d)); }
+    if(!_mgDay || !days.includes(_mgDay)) _mgDay=days[0];
+    const myG = isOwner ? null : new Set(myCoachGroups().map(g=>g.id));
+    const cnt=d=>sess.filter(s=>s.date===d && (groupFree(s.gid,s.date)||0)>0).length;
+    let full=0, unset=0;
+    const rows=sess.filter(s=>s.date===_mgDay).map(s=>{
+        const f=groupFree(s.gid,s.date);
+        if(f===null){ unset++; return ''; } if(f<=0){ full++; return ''; }
+        return `<div class="flex items-center gap-2 py-1.5 border-b border-slate-100 last:border-0">
+            <span class="text-xs font-bold text-slate-700 w-11 flex-shrink-0">${s.time}</span>
+            <div class="flex-1 min-w-0"><p class="text-xs font-semibold truncate">${cbEsc(s.gname)}${myG&&myG.has(s.gid)?' <span class="text-[10px] text-brand">· δικό σου</span>':''}</p>
+                <p class="text-[10px] text-slate-500 truncate">${cbEsc(courtName(s.court))}${s.coach?' · '+cbEsc(s.coach):''}</p></div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${f===Infinity?'bg-blue-50 text-blue-700':'bg-green-50 text-green-700'}">${freeLbl(f)}</span></div>`;
+    }).join('');
+    cbSetHtml(el, `<div class="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
+        <p class="font-bold mb-1">Ελεύθερες θέσεις για αναπλήρωση</p>
+        <p class="text-[11px] text-slate-500 mb-3">Ενήλικες: όριο αθλητών ανά τμήμα (μετράνε μέλη, όσοι είπαν ότι θα λείψουν και οι ήδη κανονισμένες αναπληρώσεις). Τμήματα «χωρίς όριο» δέχονται πάντα.</p>
+        <div class="flex gap-1.5 overflow-x-auto pb-2 mb-2">${days.map(d=>{ const dt=new Date(d+'T12:00:00'), on=d===_mgDay, n=cnt(d);
+            return `<button onclick="_mgDay='${d}';renderFreeSpots()" class="flex-shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-center leading-tight ${on?'bg-brand text-white':'bg-slate-50 text-slate-600 border border-slate-200'}">${d===cbToday()?'Σήμερα':DAYAB[dt.getDay()]}<br><span class="font-normal">${dt.getDate()}/${dt.getMonth()+1}${n?` · ${n}`:''}</span></button>`; }).join('')}</div>
+        ${rows||`<p class="text-[11px] text-slate-400">Καμία προπόνηση με ελεύθερη θέση αυτή τη μέρα.</p>`}
+        ${full||unset?`<p class="text-[10px] text-slate-400 mt-2">${full?`Πλήρεις: ${full}`:''}${full&&unset?' · ':''}${unset?`χωρίς ρύθμιση ορίου: ${unset}`:''}</p>`:''}
     </div>`);
 }
 // ένα όριο σε όλα τα τμήματα που δεν έχουν (π.χ. ΑΟΑΠ με 100 τμήματα) — όσα έχουν ήδη δεν αλλάζουν
@@ -8957,6 +9007,11 @@ async function setGroupMax(gid, v){
     if(error) return cbToast(error.message||'Σφάλμα','err');
     cbToast('Αποθηκεύτηκε'); await loadGroups(); renderGroups();
 }
+async function setGroupUnlimited(gid, on){
+    const { error }=await sb.from('training_groups').update({ unlimited:!!on }).eq('id',gid);
+    if(error) return cbToast(error.message||'Σφάλμα','err');
+    cbToast(on?'✓ Χωρίς όριο — δέχεται αναπλήρωση πάντα':'✓ Με όριο αθλητών'); await loadGroups(); renderGroups();
+}
 
 async function delGroup(id){
     if(!confirm('Διαγραφή γκρουπ; Θα σβηστούν μέλη & παρουσιολόγια του.')) return;
@@ -9044,7 +9099,7 @@ function renderGroups(){
                 <p class="text-[11px] text-slate-500">${g.coach?('Προπονητής: '+g.coach):'Χωρίς προπονητή'} <button onclick="setCoach('${g.id}')" class="text-brand font-semibold ml-1">Αλλαγή</button></p>
                 <button onclick="delGroup('${g.id}')" class="text-red-500 text-[11px] font-semibold border border-red-200 px-2 py-1 rounded-lg hover:bg-red-50">Διαγραφή</button>
             </div>
-            ${pilotOn()?`<div class="flex items-center gap-2 mb-2"><span class="text-[11px] text-slate-500">Όριο αθλητών:</span><input type="number" min="1" max="500" value="${g.max_athletes||''}" placeholder="—" onchange="setGroupMax('${g.id}',this.value)" class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs"><span class="text-[10px] text-slate-400">αναπλήρωση μόνο αν υπάρχει ελεύθερη θέση</span></div>`:''}
+            ${pilotOn()?`<div class="flex items-center gap-2 mb-2"><span class="text-[11px] text-slate-500">Όριο αθλητών:</span><input type="number" min="1" max="500" value="${g.unlimited?'':(g.max_athletes||'')}" placeholder="—" ${g.unlimited?'disabled':''} onchange="setGroupMax('${g.id}',this.value)" class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs ${g.unlimited?'opacity-40':''}"><label class="flex items-center gap-1 text-[11px] text-slate-600"><input type="checkbox" ${g.unlimited?'checked':''} onchange="setGroupUnlimited('${g.id}',this.checked)"> χωρίς όριο</label><span class="text-[10px] text-slate-400">${g.unlimited?'δέχεται αναπλήρωση πάντα':'αναπλήρωση μόνο αν υπάρχει ελεύθερη θέση'}</span></div>`:''}
             ${subAmtOn()?`<div class="flex items-center gap-2 mb-2 flex-wrap"><span class="text-[11px] text-slate-500">Συνδρομή γκρουπ:</span><input id="gfee-${g.id}" type="number" min="0" step="0.5" inputmode="decimal" value="${g.sub_amount??''}" placeholder="€" class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs"><span class="text-[11px] text-slate-400">€/μήνα</span><button onclick="setGroupFee('${g.id}')" class="text-[11px] font-semibold text-brand border border-slate-200 px-2 py-1 rounded-lg hover:bg-slate-50">Εφαρμογή σε όλα τα μέλη</button></div>`:''}
             <div class="flex flex-wrap gap-1.5 mb-2">${chips||'<span class="text-[11px] text-slate-400">Χωρίς μέλη</span>'}</div>
             ${(subPlansOn() && g.memberIds.length)?`<div class="flex items-center gap-2 mb-2"><span class="text-[11px] text-slate-500">Πακέτο συνδρομής για όλο το γκρουπ:</span>${planSelect('__none', `setGroupPlan('${g.id}',this.value)`, '<option value="__keep" selected>— διάλεξε —</option>')}</div>`:''}
@@ -9313,7 +9368,7 @@ async function saveAttendance(gid,date){
 }
 </script>
 <script>
-(function(){ var V='b7c96a093c', L=(navigator.language||'el').slice(0,2), T={el:['Νέα έκδοση','Ανανέωση'],de:['Neue Version','Neu laden']}[L]||['New version','Reload'];
+(function(){ var V='56eb13af06', L=(navigator.language||'el').slice(0,2), T={el:['Νέα έκδοση','Ανανέωση'],de:['Neue Version','Neu laden']}[L]||['New version','Reload'];
   function show(){ if(document.getElementById('cbNewVer')) return; var d=document.createElement('div'); d.id='cbNewVer';
     d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0f172a;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;font:600 13px -apple-system,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center';
     d.innerHTML=T[0]+' <button style="background:#fff;color:#0f172a;border:0;border-radius:9px;padding:6px 12px;font-weight:700;cursor:pointer">'+T[1]+'</button>';
