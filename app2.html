@@ -700,6 +700,7 @@ hr,.border-t,.border-b{border-color:var(--line)}
                     <input id="nmPhone" type="tel" placeholder="Τηλέφωνο" class="px-3 py-2 border border-slate-200 rounded-xl text-sm">
                     <div class="flex gap-2">
                         <select id="nmGroup" onchange="nmGroupFee()" class="flex-1 min-w-0 px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"></select>
+                        <select id="nmAge" class="hidden w-28 px-2 py-2 border border-slate-200 rounded-xl text-sm bg-white"></select>
                         <input id="nmFee" type="number" min="0" step="0.5" inputmode="decimal" placeholder="€/μήνα" class="w-24 px-3 py-2 border border-slate-200 rounded-xl text-sm">
                     </div>
                 </div>
@@ -722,6 +723,9 @@ hr,.border-t,.border-b{border-color:var(--line)}
                         <option value="0">Επ. 0</option><option value="1">Επ. 1</option><option value="2">Επ. 2</option>
                         <option value="3">Επ. 3</option><option value="4">Επ. 4</option><option value="5">Επ. 5</option>
                         <option value="none">Χωρίς επίπεδο</option>
+                    </select>
+                    <select id="rosterAge" onchange="renderPlayers()" class="hidden flex-1 min-w-[40%] px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
+                        <option value="">Ενήλικες & παιδιά</option><option value="adult">Μόνο ενήλικες</option><option value="kid">Μόνο παιδιά</option><option value="none">Χωρίς κατηγορία</option>
                     </select>
                     <select id="rosterOwe" onchange="renderPlayers()" class="hidden flex-1 min-w-[40%] px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
                         <option value="">Όλοι</option><option value="owe">Χρωστάνε</option><option value="ok">Δεν χρωστάνε</option>
@@ -759,6 +763,7 @@ hr,.border-t,.border-b{border-color:var(--line)}
             <div id="grpFilters" class="flex gap-2 mb-3">
                 <select id="grpCoach" onchange="renderGroups()" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"></select>
                 <select id="grpCourt" onchange="renderGroups()" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"></select>
+                <select id="grpAge" onchange="renderGroups()" class="hidden flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white"><option value="">Όλα τα τμήματα</option><option value="adult">Ενηλίκων</option><option value="kid">Παιδικά</option><option value="none">Χωρίς κατηγορία</option></select>
             </div>
             <div id="groupsList" class="space-y-3"></div>
         </div>
@@ -6105,6 +6110,7 @@ function editPlayer(id){
             <input id="ep-name-${id}" value="${esc(p.name)}" placeholder="Όνομα" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
             <input id="ep-phone-${id}" value="${esc(p.phone)}" placeholder="Τηλέφωνο" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
             <input id="ep-email-${id}" value="${esc(p.email)}" placeholder="Email" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+            ${pilotOn()?`<select id="ep-age-${id}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">${ageOpts(p.age_group)}</select>`:''}
             <input id="ep-level-${id}" type="number" min="0" max="5" value="${p.level!=null?p.level:''}" placeholder="Επίπεδο 0-5" class="${bookingsOn?'':'hidden '}w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
             <div class="flex gap-2 pt-1">
                 <button onclick="savePlayer('${id}')" class="flex-1 bg-brand text-white py-2 rounded-lg text-sm font-bold">Αποθήκευση</button>
@@ -6120,7 +6126,8 @@ async function savePlayer(id){
     const email=document.getElementById('ep-email-'+id).value.trim()||null;
     const lvlRaw=document.getElementById('ep-level-'+id).value.trim();
     const level=lvlRaw===''?null:Math.max(0,Math.min(5,parseInt(lvlRaw)||0));
-    const { error }=await sb.from('players').update({ name, phone, email, level }).eq('id',id);
+    const upd={ name, phone, email, level }; const ageEl=document.getElementById('ep-age-'+id); if(ageEl) upd.age_group=ageEl.value||null;
+    const { error }=await sb.from('players').update(upd).eq('id',id);
     if(error) return cbToast('Σφάλμα','err');
     cbToast('Αποθηκεύτηκε');
     await loadRoster(); await renderRoster();
@@ -8563,6 +8570,9 @@ function renderPlayers(){
     const members=playersFull.filter(p=>p.approved!==false && !isCoachRow(p));
     let list=members;
     if(q) list=list.filter(p=>(p.name||'').toLowerCase().includes(q));
+    const agSel=document.getElementById('rosterAge'); if(agSel) agSel.classList.toggle('hidden', !pilotOn());
+    const ag=pilotOn() ? (agSel?.value||'') : '';
+    if(ag==='none') list=list.filter(p=>!p.age_group); else if(ag) list=list.filter(p=>p.age_group===ag);
     if(lv==='none') list=list.filter(p=>p.level==null);
     else if(lv!=='') list=list.filter(p=>String(p.level)===lv);
     // ποιοι χρωστάνε (συνδρομή μήνα + καρτέλα) — νέα clubs
@@ -8603,6 +8613,18 @@ function renderPlayers(){
 
 // συνδρομή πληρώνουν οι αθλητές των γκρουπ· σε club μόνο-προπονήσεων όλοι οι πελάτες είναι αθλητές
 function paysSub(p){ return !bookingsOn || groups.some(g=>(g.memberIds||[]).includes(p.id)); }
+// Κατηγορία ενήλικες/παιδιά (pilot): ετικέτα + επιλογή
+const AGE_LBL={ adult:'Ενήλικας', kid:'Παιδί' }, AGE_G_LBL={ adult:'Ενηλίκων', kid:'Παιδικό' };
+const ageBadge=(a,grp)=>a?`<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0 ${a==='kid'?'bg-pink-50 text-pink-700':'bg-indigo-50 text-indigo-700'}">${(grp?AGE_G_LBL:AGE_LBL)[a]}</span>`:'';
+const ageOpts=(v,grp)=>`<option value="">${grp?'Κατηγορία: —':'Ενήλικας / Παιδί: —'}</option><option value="adult" ${v==='adult'?'selected':''}>${grp?'Ενηλίκων':'Ενήλικας'}</option><option value="kid" ${v==='kid'?'selected':''}>${grp?'Παιδικό':'Παιδί'}</option>`;
+async function setGroupAge(gid, v){
+    const { error }=await sb.from('training_groups').update({ age_group:v||null }).eq('id',gid);
+    if(error) return cbToast(error.message||'Σφάλμα','err');
+    // τα μέλη χωρίς κατηγορία παίρνουν του τμήματος
+    const g=groups.find(x=>x.id===gid), ids=v&&g?g.memberIds.filter(pid=>{ const p=playersFull.find(x=>x.id===pid); return p&&!p.age_group; }):[];
+    if(ids.length) await sb.from('players').update({ age_group:v }).in('id',ids);
+    cbToast('Αποθηκεύτηκε'+(ids.length?` · ${ids.length} αθλητές → ${AGE_LBL[v]}`:'')); await Promise.all([loadGroups(), ids.length?loadPlayersFull():0]); renderGroups();
+}
 function memberRow(p,nowKey){
     const a=playerActivity[p.id]||{games:[],trains:[]};
     const gM=a.games.filter(x=>x.date.slice(0,7)===nowKey).length;
@@ -8618,7 +8640,7 @@ function memberRow(p,nowKey){
         <div class="bg-slate-50 rounded-xl border overflow-hidden mb-2">
             <div class="flex items-center justify-between gap-2 p-3 cursor-pointer" onclick="togglePlayer('${p.id}')">
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0"><span class="truncate max-w-full">${p.name}</span>${subM&&subAmtOn()&&subAmt(p)!=null?`<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0" title="Μηνιαία συνδρομή">${subAmt(p)}€/μήνα</span>`:''}${bookingsOn&&p.level!=null?`<span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full flex-shrink-0">Επ. ${p.level}</span>`:''}<span id="powe-${p.id}" title="${oweTitle(owedOf(p))}" class="${owedOf(p).total?'':'hidden'} text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full font-bold flex-shrink-0">${oweLabel(owedOf(p))}</span></p>
+                    <p class="text-sm font-semibold flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0"><span class="truncate max-w-full">${p.name}</span>${pilotOn()?ageBadge(p.age_group):''}${subM&&subAmtOn()&&subAmt(p)!=null?`<span class="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0" title="Μηνιαία συνδρομή">${subAmt(p)}€/μήνα</span>`:''}${bookingsOn&&p.level!=null?`<span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full flex-shrink-0">Επ. ${p.level}</span>`:''}<span id="powe-${p.id}" title="${oweTitle(owedOf(p))}" class="${owedOf(p).total?'':'hidden'} text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full font-bold flex-shrink-0">${oweLabel(owedOf(p))}</span></p>
                     <p class="text-[11px] text-slate-400 truncate">${p.phone||'—'}${p.email?` · ${p.email}`:''}</p>
                     <p class="text-[11px] text-slate-500 mt-0.5">Αυτόν τον μήνα: ${bookingsOn?`${gM} παιχνίδια${mrOn()?'':' · '}`:''}${mrOn()?'':`${tM} προπονήσεις`}</p>
                 </div>
@@ -8753,10 +8775,12 @@ async function toggleNewMember(show){
     const sel=document.getElementById('nmGroup');
     sel.innerHTML=`<option value="">Χωρίς γκρουπ</option>`+[...groups].sort((a,b)=>(a.name||'').localeCompare(b.name||'','el'))
         .map(g=>`<option value="${g.id}">${cbEsc(g.name)}</option>`).join('');
+    const na=document.getElementById('nmAge'); na.classList.toggle('hidden', !pilotOn()); na.innerHTML=ageOpts('').replace('Ενήλικας / Παιδί: —','Ενήλ./Παιδί');
     document.getElementById('nmName').focus();
 }
 function nmGroupFee(){
     const g=groups.find(x=>x.id===document.getElementById('nmGroup').value), f=document.getElementById('nmFee');
+    const na=document.getElementById('nmAge'); if(na && g && g.age_group) na.value=g.age_group;
     if(g && g.sub_amount!=null && !f.value) f.value=g.sub_amount;
 }
 async function addNewMember(){
@@ -8769,6 +8793,7 @@ async function addNewMember(){
     const dup=playersFull.find(p=>fold(p.name)===fold(name) && (!email || (p.email||'').toLowerCase()===email));
     if(dup && !confirm('Υπάρχει ήδη μέλος «'+dup.name+'»'+(dup.email?' ('+dup.email+')':'')+'. Να προστεθεί ξανά;')) return;
     const row={ club_id:club.id, name, email, phone, approved:true };
+    if(pilotOn()){ const g=groups.find(x=>x.id===gid); const a=document.getElementById('nmAge').value || (g&&g.age_group) || null; if(a) row.age_group=a; }
     if(feeRaw!=='' && !isNaN(Number(feeRaw))) row.sub_amount=Number(feeRaw);
     const { data:ins, error }=await sb.from('players').insert(row).select('id').single();
     if(error) return cbToast('Σφάλμα','err');
@@ -9070,6 +9095,9 @@ function renderGroups(){
     const fCourt=document.getElementById('grpCourt')?.value||'';
 
     let list=groups;
+    const ageSel=document.getElementById('grpAge'); if(ageSel) ageSel.classList.toggle('hidden', !pilotOn());
+    const fAge=pilotOn() ? (ageSel?.value||'') : '';
+    if(fAge==='none') list=list.filter(g=>!g.age_group); else if(fAge) list=list.filter(g=>g.age_group===fAge);
     if(fCoach) list=list.filter(g=>groupCoaches(g).includes(fCoach));
     if(fCourt) list=list.filter(g=>trainingSchedule.some(t=>t.group_id===g.id && (t.court_cycle||[t.court_id]).includes(fCourt)));
     if(!list.length){ el.innerHTML=`<p class="text-slate-400 text-sm py-2">Κανένα γκρουπ με αυτά τα κριτήρια</p>`; return; }
@@ -9089,7 +9117,7 @@ function renderGroups(){
         <div class="border rounded-xl">
             <div onclick="toggleGroup('${g.id}')" class="flex items-center justify-between gap-2 p-3 cursor-pointer select-none hover:bg-slate-50 rounded-xl">
                 <div class="min-w-0">
-                    <p class="font-bold text-sm flex items-center gap-1.5 min-w-0"><span class="truncate">${g.name}</span><span class="text-[10px] ${pilotOn()&&g.max_athletes&&g.memberIds.length>g.max_athletes?'text-red-500':'text-slate-400'} font-normal flex-shrink-0">(${g.memberIds.length}${pilotOn()&&g.max_athletes?'/'+g.max_athletes:''} μέλη)</span>${payM&&g.memberIds.length?`<span class="text-[10px] font-semibold flex-shrink-0 ${paidN===g.memberIds.length?'text-green-600':'text-amber-600'}">· ${paidN}/${g.memberIds.length} πλήρωσαν</span>`:''}<button onclick="event.stopPropagation();renameGroup('${g.id}')" class="text-slate-300 hover:text-brand text-[11px] flex-shrink-0"><svg class="w-3.5 h-3.5 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button></p>
+                    <p class="font-bold text-sm flex items-center gap-1.5 min-w-0"><span class="truncate">${g.name}</span>${pilotOn()?ageBadge(g.age_group,true):''}<span class="text-[10px] ${pilotOn()&&g.max_athletes&&g.memberIds.length>g.max_athletes?'text-red-500':'text-slate-400'} font-normal flex-shrink-0">(${g.memberIds.length}${pilotOn()&&g.max_athletes?'/'+g.max_athletes:''} μέλη)</span>${payM&&g.memberIds.length?`<span class="text-[10px] font-semibold flex-shrink-0 ${paidN===g.memberIds.length?'text-green-600':'text-amber-600'}">· ${paidN}/${g.memberIds.length} πλήρωσαν</span>`:''}<button onclick="event.stopPropagation();renameGroup('${g.id}')" class="text-slate-300 hover:text-brand text-[11px] flex-shrink-0"><svg class="w-3.5 h-3.5 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button></p>
                     <p class="text-[11px] text-slate-500 mt-0.5 truncate">${g.coach?('Προπονητής: '+g.coach):'Χωρίς προπονητή'}</p>
                 </div>
                 <span id="gchev-${g.id}" class="text-slate-400 text-[10px] flex-shrink-0 transition-transform" style="${open?'transform:rotate(180deg)':''}">▼</span>
@@ -9099,6 +9127,7 @@ function renderGroups(){
                 <p class="text-[11px] text-slate-500">${g.coach?('Προπονητής: '+g.coach):'Χωρίς προπονητή'} <button onclick="setCoach('${g.id}')" class="text-brand font-semibold ml-1">Αλλαγή</button></p>
                 <button onclick="delGroup('${g.id}')" class="text-red-500 text-[11px] font-semibold border border-red-200 px-2 py-1 rounded-lg hover:bg-red-50">Διαγραφή</button>
             </div>
+            ${pilotOn()?`<div class="flex items-center gap-2 mb-2"><span class="text-[11px] text-slate-500">Κατηγορία:</span><select onchange="setGroupAge('${g.id}',this.value)" class="px-2 py-1 border border-slate-200 rounded-lg text-xs bg-white">${ageOpts(g.age_group,true).replace('Κατηγορία: —','—')}</select></div>`:''}
             ${pilotOn()?`<div class="flex items-center gap-2 mb-2"><span class="text-[11px] text-slate-500">Όριο αθλητών:</span><input type="number" min="1" max="500" value="${g.unlimited?'':(g.max_athletes||'')}" placeholder="—" ${g.unlimited?'disabled':''} onchange="setGroupMax('${g.id}',this.value)" class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs ${g.unlimited?'opacity-40':''}"><label class="flex items-center gap-1 text-[11px] text-slate-600"><input type="checkbox" ${g.unlimited?'checked':''} onchange="setGroupUnlimited('${g.id}',this.checked)"> χωρίς όριο</label><span class="text-[10px] text-slate-400">${g.unlimited?'δέχεται αναπλήρωση πάντα':'αναπλήρωση μόνο αν υπάρχει ελεύθερη θέση'}</span></div>`:''}
             ${subAmtOn()?`<div class="flex items-center gap-2 mb-2 flex-wrap"><span class="text-[11px] text-slate-500">Συνδρομή γκρουπ:</span><input id="gfee-${g.id}" type="number" min="0" step="0.5" inputmode="decimal" value="${g.sub_amount??''}" placeholder="€" class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs"><span class="text-[11px] text-slate-400">€/μήνα</span><button onclick="setGroupFee('${g.id}')" class="text-[11px] font-semibold text-brand border border-slate-200 px-2 py-1 rounded-lg hover:bg-slate-50">Εφαρμογή σε όλα τα μέλη</button></div>`:''}
             <div class="flex flex-wrap gap-1.5 mb-2">${chips||'<span class="text-[11px] text-slate-400">Χωρίς μέλη</span>'}</div>
@@ -9368,7 +9397,7 @@ async function saveAttendance(gid,date){
 }
 </script>
 <script>
-(function(){ var V='56eb13af06', L=(navigator.language||'el').slice(0,2), T={el:['Νέα έκδοση','Ανανέωση'],de:['Neue Version','Neu laden']}[L]||['New version','Reload'];
+(function(){ var V='462fb45908', L=(navigator.language||'el').slice(0,2), T={el:['Νέα έκδοση','Ανανέωση'],de:['Neue Version','Neu laden']}[L]||['New version','Reload'];
   function show(){ if(document.getElementById('cbNewVer')) return; var d=document.createElement('div'); d.id='cbNewVer';
     d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0f172a;color:#fff;padding:10px 12px 10px 16px;border-radius:14px;font:600 13px -apple-system,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center';
     d.innerHTML=T[0]+' <button style="background:#fff;color:#0f172a;border:0;border-radius:9px;padding:6px 12px;font-weight:700;cursor:pointer">'+T[1]+'</button>';
